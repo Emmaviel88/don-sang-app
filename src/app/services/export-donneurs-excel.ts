@@ -240,7 +240,7 @@ export class ExportDonneursExcelService {
   }
 
   // Invités de la soirée annuelle : donneurs ayant donné sur les années [anneeFin-5 ; anneeFin]
-  // (code postal 88, adresse principale valide, moins de 71 ans ou date de naissance inconnue) ∪
+  // (code postal 88, adresse principale valide, sans critère d'âge) ∪
   // adhérents de ces mêmes années ∪ membres actuels du comité. Même regroupement des conjoints
   // que exporterAdherents.
   async exporterInvitesSoiree(anneeFin: number): Promise<{ nbTotal: number; nbMails: number }> {
@@ -248,7 +248,7 @@ export class ExportDonneursExcelService {
     const anneeDebutAdhesions = anneeFin - 5;
 
     const [adhesions, fonctions, donneurs88] = await Promise.all([
-      this.chargerIdsAdhesions(anneeDebutAdhesions, anneeFin),
+      this.chargerIdsAdhesions(anneeDebutAdhesions, anneeFin, false),
       this.chargerIdsComite(),
       this.chargerIdsDonneurs88(anneeDebutDons, anneeFin),
     ]);
@@ -260,18 +260,20 @@ export class ExportDonneursExcelService {
     );
   }
 
-  private async chargerIdsAdhesions(anneeDebut: number, anneeFin: number): Promise<number[]> {
-    const lignes = await this.chargerToutesLesPages((from, to) =>
-      this.supabase.client
+  private async chargerIdsAdhesions(
+    anneeDebut: number,
+    anneeFin: number,
+    seulementActifs = true,
+  ): Promise<number[]> {
+    const lignes = await this.chargerToutesLesPages((from, to) => {
+      const requete = this.supabase.client
         .from('t_Adhesions')
-        // 1. On sélectionne l'IdContact et on joint la table t_Contacts en filtrant directement sur Actif
         .select('IdContact, t_Contacts!inner(Actif)')
         .gte('Année', anneeDebut)
-        .lte('Année', anneeFin)
-        // 2. On applique le filtre sur la table jointe
-        .eq('t_Contacts.Actif', true)
-        .range(from, to),
-    );
+        .lte('Année', anneeFin);
+
+      return (seulementActifs ? requete.eq('t_Contacts.Actif', true) : requete).range(from, to);
+    });
 
     return lignes.map((ligne) => ligne.IdContact as number);
   }
@@ -318,24 +320,14 @@ export class ExportDonneursExcelService {
       this.chargerToutesLesPages((from, to) =>
         this.supabase.client
           .from('t_Contacts')
-          .select('IdContact, DateNaissance, "EstDécédé"')
+          .select('IdContact, "EstDécédé"')
           .in('IdContact', lotIds)
           .range(from, to),
       ),
     );
 
-    const aujourdHui = new Date();
-
     return contacts
-      .filter((contact) => {
-        if (contact['EstDécédé'] === true) {
-          return false;
-        }
-
-        const naissance = this.creerDateLocale(contact.DateNaissance);
-
-        return !naissance || this.calculerAge(naissance, aujourdHui) < 71;
-      })
+      .filter((contact) => contact['EstDécédé'] !== true)
       .map((contact) => contact.IdContact as number);
   }
 
