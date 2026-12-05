@@ -283,16 +283,34 @@ apportées au donneur"
               }
 
               <div class="col-md-2">
-                <label class="form-label mb-1 d-block text-center"> IdContact </label>
+                <div class="d-flex align-items-center gap-2">
+                  <label class="form-label mb-0 text-nowrap"> IdContact </label>
 
-                <input
-                  type="text"
-                  class="form-control form-control-sm id-contact mx-auto"
-                  style="width: 80px"
-                  [value]="donneur.IdContact || 'À attribuer'"
-                  readonly
-                  tabindex="-1"
-                />
+                  <input
+                    type="text"
+                    class="form-control form-control-sm id-contact"
+                    style="width: 80px"
+                    [value]="donneur.IdContact || 'À attribuer'"
+                    readonly
+                    tabindex="-1"
+                  />
+                </div>
+
+                @if (estSA) {
+                  <div class="d-flex align-items-center gap-2 mt-1">
+                    <label class="form-label mb-0 text-nowrap"> IdConjoint </label>
+
+                    <input
+                      type="number"
+                      class="form-control form-control-sm"
+                      style="width: 80px"
+                      [ngModel]="donneur.IdConjoint"
+                      (ngModelChange)="modifierIdConjoint($event)"
+                      [disabled]="!modeEdition"
+                      [class.bg-success-subtle]="modeEdition"
+                    />
+                  </div>
+                }
               </div>
 
               <div class="col-md-3 col-xl-4">

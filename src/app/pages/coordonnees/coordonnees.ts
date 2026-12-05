@@ -14,6 +14,7 @@ import {
 
 interface Donneur {
   IdContact: number;
+  IdConjoint: number | null;
   Civilite: string | null;
   NomUsage: string | null;
   NomdeNaissance: string | null;
@@ -56,6 +57,7 @@ interface MoyenContact {
 
 interface LigneContact {
   IdContact: number;
+  IdConjoint: number | null;
   Civilite: string | null;
   NomUsage: string | null;
   NomdeNaissance: string | null;
@@ -257,6 +259,7 @@ export class Coordonnees implements OnInit {
     return this.supabase.client.from('t_Contacts').select(
       `
         IdContact,
+        IdConjoint,
         Civilite,
         NomUsage,
         NomdeNaissance,
@@ -314,6 +317,7 @@ export class Coordonnees implements OnInit {
 
       this.donneur = {
         IdContact: data.IdContact,
+        IdConjoint: data.IdConjoint,
         Civilite: data.Civilite,
         NomUsage: data.NomUsage,
         NomdeNaissance: data.NomdeNaissance,
@@ -894,6 +898,7 @@ export class Coordonnees implements OnInit {
     this.idMoyenEmail = null;
     this.donneur = {
       IdContact: 0,
+      IdConjoint: null,
       Civilite: 'Mme',
       NomUsage: '',
       NomdeNaissance: '',
@@ -935,8 +940,21 @@ export class Coordonnees implements OnInit {
     ]);
   }
 
+  get estSA(): boolean {
+    return this.session.utilisateur()?.Role === 'SA';
+  }
+
   get peutBasculerValiditeAdresse(): boolean {
-    return this.modeEdition && this.session.utilisateur()?.Role === 'SA';
+    return this.modeEdition && this.estSA;
+  }
+
+  modifierIdConjoint(valeur: string | number | null): void {
+    if (!this.donneur) {
+      return;
+    }
+
+    const id = Number(valeur);
+    this.donneur.IdConjoint = valeur === null || valeur === '' || !Number.isInteger(id) ? null : id;
   }
 
   basculerValiditeAdresse(): void {
@@ -1167,6 +1185,7 @@ export class Coordonnees implements OnInit {
             NePeutVeutPlusDonner: this.donneur.NePeutVeutPlusDonner,
             VolontairePlasma: this.donneur.VolontairePlasma,
             PrimoDon: this.donneur.PrimoDon,
+            ...(this.estSA ? { IdConjoint: this.donneur.IdConjoint } : {}),
           })
           .eq('IdContact', this.donneur.IdContact);
 
