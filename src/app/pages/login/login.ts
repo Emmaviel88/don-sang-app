@@ -72,7 +72,7 @@ export class LoginComponent {
     if (error) {
       console.error('ERREUR SIGNIN :', error);
       this.chargement.set(false);
-      this.message.set('Mot de passe incorrect.');
+      this.message.set(`Nom d'utilisateur ou mot de passe incorrect.`);
       this.password = '';
       return;
     }
@@ -106,7 +106,7 @@ export class LoginComponent {
       if (!accesOuvert) {
         await this.supabase.client.auth.signOut();
         this.chargement.set(false);
-        this.message.set("L'accès à l'application n'est pas ouvert. Contactez le SA.");
+        this.message.set("L'accès à l'application n'est pas ouvert. Contactez Francis.");
         this.password = '';
         return;
       }
