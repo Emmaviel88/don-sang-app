@@ -52,6 +52,7 @@ export class CollectesComponent {
   exportEnCours = signal(false);
   exportNouveauxEnCours = signal(false);
   exportPlasmaEnCours = signal(false);
+  exportToutDonneursEnCours = signal(false);
   // Ajout pour gestion verrouillage bouton export liste vers Excel en fonction du rôle de session
   sessionRole: import('@angular/core').WritableSignal<string | undefined>;
 
@@ -164,6 +165,30 @@ export class CollectesComponent {
       this.message.set("Impossible d'exporter la liste des volontaires plasma : " + error);
     } finally {
       this.exportPlasmaEnCours.set(false);
+    }
+  }
+
+  async exporterTousDonneursCollecte(): Promise<void> {
+    const collecte = this.collecteSelectionnee();
+
+    if (!collecte || this.exportToutDonneursEnCours()) {
+      return;
+    }
+
+    this.exportToutDonneursEnCours.set(true);
+    this.message.set('');
+
+    try {
+      const nb = await this.exportExcel.exporterDonneursDeLaCollecte(collecte);
+
+      if (nb === 0) {
+        this.message.set('Aucun donneur enregistré pour cette collecte.');
+      }
+    } catch (error) {
+      console.error('ERREUR EXPORT DONNEURS COLLECTE :', error);
+      this.message.set("Impossible d'exporter la liste des donneurs de la collecte : " + error);
+    } finally {
+      this.exportToutDonneursEnCours.set(false);
     }
   }
 

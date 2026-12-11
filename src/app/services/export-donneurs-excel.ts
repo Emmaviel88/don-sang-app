@@ -69,9 +69,30 @@ export class ExportDonneursExcelService {
     return this.exporterListeDonneurs(collecte, true);
   }
 
+  // Même modèle Excel, limité aux donneurs ayant effectivement donné à la collecte
+  // (pour rapprochement avec l'EFS), sans critère d'éligibilité ni de statut du contact.
+  async exporterDonneursDeLaCollecte(collecte: CollecteSelectionnee): Promise<number> {
+    return this.exporterListeDonneurs(collecte, false, true);
+  }
+
+  private async chargerContactsParIds(ids: number[]): Promise<ContactBrut[]> {
+    return this.chargerParLotsDIds(ids, (lotIds) =>
+      this.chargerToutesLesPages((from, to) =>
+        this.supabase.client
+          .from('t_Contacts')
+          .select(
+            'IdContact, NomUsage, NomdeNaissance, Prenom, Sexe, DateNaissance, NbDonsAvant2013, VolontairePlasma',
+          )
+          .in('IdContact', lotIds)
+          .range(from, to),
+      ),
+    ) as Promise<ContactBrut[]>;
+  }
+
   private async exporterListeDonneurs(
     collecte: CollecteSelectionnee,
     plasma: boolean,
+    donneursCollecte = false,
   ): Promise<number> {
     const dateCollecte = this.creerDateLocale(collecte.DateCollecte);
 
@@ -79,9 +100,26 @@ export class ExportDonneursExcelService {
       throw new Error('Date de collecte invalide.');
     }
 
-    const contacts = (await this.chargerContactsActifs()).filter(
-      (contact) => !plasma || contact.VolontairePlasma === true,
-    );
+    let contacts: ContactBrut[];
+
+    if (donneursCollecte) {
+      const donsCollecte = await this.chargerToutesLesPages((from, to) =>
+        this.supabase.client
+          .from('t_Dons')
+          .select('IdDonneur')
+          .eq('AnnéeDon', collecte.annee)
+          .eq('NumCollecte', collecte.NumCollecte)
+          .range(from, to),
+      );
+
+      contacts = await this.chargerContactsParIds([
+        ...new Set(donsCollecte.map((don) => don.IdDonneur as number)),
+      ]);
+    } else {
+      contacts = (await this.chargerContactsActifs()).filter(
+        (contact) => !plasma || contact.VolontairePlasma === true,
+      );
+    }
     const idsContacts = contacts.map((contact) => contact.IdContact);
 
     const [adresses, moyensContact, dons] = await Promise.all([
@@ -94,17 +132,47 @@ export class ExportDonneursExcelService {
     const anneeDebut = anneeFin - (NB_COLONNES_ANNEES - 1);
 
     const lignes = contacts
-      .map((contact) =>
-        this.construireLigne(
+      .map((contact) => {
+        const ligne = this.construireLigne(
           contact,
           dateCollecte,
           anneeDebut,
           adresses,
           moyensContact,
           dons,
-          plasma,
-        ),
-      )
+          plasma || donneursCollecte,
+        );
+
+        if (ligne || !donneursCollecte) {
+          return ligne;
+        }
+
+        // Donneur de la collecte dont la fiche est incomplète (sexe ou naissance manquants) :
+        // conservé pour que le rapprochement avec l'EFS reste exact.
+        const datesDons = dons.get(contact.IdContact) ?? [];
+        const adresse = adresses.get(contact.IdContact);
+        const moyens = moyensContact.get(contact.IdContact);
+
+        return {
+          NomUsage: contact.NomUsage,
+          Prenom: contact.Prenom,
+          NomdeNaissance: null,
+          Adresse: adresse?.Adresse1 ?? null,
+          CodePostal: adresse?.CodePostal ?? null,
+          Commune: adresse?.Commune ?? null,
+          Mobile: moyens?.Mobile ?? null,
+          Mail: moyens?.Mail ?? null,
+          DateNaissance: contact.DateNaissance,
+          Age: '',
+          DonsParAnnee: Array.from(
+            { length: NB_COLONNES_ANNEES },
+            (_, index) =>
+              datesDons.filter((date) => date.startsWith(String(anneeDebut + index))).length,
+          ),
+          Total: (contact.NbDonsAvant2013 ?? 0) + datesDons.length,
+          VolontairePlasma: contact.VolontairePlasma === true,
+        } as LigneExport;
+      })
       .filter((ligne): ligne is LigneExport => ligne !== null)
       .sort((a, b) => {
         const nomA = `${a.NomUsage ?? ''} ${a.Prenom ?? ''}`;
@@ -120,10 +188,12 @@ export class ExportDonneursExcelService {
       throw new Error('La feuille « Donneurs » est introuvable dans le modèle Excel.');
     }
 
-    this.remplirFeuille(feuille, lignes, dateCollecte, anneeDebut, plasma);
+    this.remplirFeuille(feuille, lignes, dateCollecte, anneeDebut, plasma, donneursCollecte);
 
     const buffer = await workbook.xlsx.writeBuffer();
-    const nomFichier = plasma
+    const nomFichier = donneursCollecte
+      ? `Donneurs de la collecte ${this.dateToString(dateCollecte)}.xlsx`
+      : plasma
       ? `Volontaires au don de plasma au ${new Date().toLocaleDateString('fr-FR').replaceAll('/', '-')}.xlsx`
       : `Liste donneurs collecte ${this.dateToString(dateCollecte)}.xlsx`;
 
@@ -870,10 +940,13 @@ export class ExportDonneursExcelService {
     dateCollecte: Date,
     anneeDebut: number,
     plasma = false,
+    donneursCollecte = false,
   ): void {
     const ligneTitre = feuille.getRow(1);
 
-    ligneTitre.getCell(1).value = plasma
+    ligneTitre.getCell(1).value = donneursCollecte
+      ? `Liste des donneurs de la collecte de sang du ${this.formaterDateLongue(dateCollecte)}`
+      : plasma
       ? `Volontaires au don de plasma au ${new Date().toLocaleDateString('fr-FR')}`
       : `Liste des donneurs éligibles pour la collecte de sang du ${this.formaterDateLongue(dateCollecte)}`;
 
@@ -967,7 +1040,9 @@ export class ExportDonneursExcelService {
       ligneFooter.getCell(colonne).style = styleFooter;
     }
 
-    ligneFooter.getCell(1).value = plasma
+    ligneFooter.getCell(1).value = donneursCollecte
+      ? `Nombre total de donneurs de la collecte : ${lignes.length}`
+      : plasma
       ? `Nombre total de volontaires plasma : ${lignes.length}`
       : `Nombre total de donneurs éligibles : ${lignes.length}`;
     feuille.mergeCells(`A${numeroLigneFooter}:U${numeroLigneFooter}`);

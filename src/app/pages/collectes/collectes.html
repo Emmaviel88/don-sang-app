@@ -6,6 +6,22 @@
       <button
         type="button"
         class="btn btn-primary btn-sm"
+        [disabled]="!peutExporter() || exportToutDonneursEnCours() || !collecteSelectionnee()"
+        (click)="exporterTousDonneursCollecte()"
+        data-bs-toggle="tooltip"
+        data-bs-placement="bottom"
+        data-bs-custom-class="tooltip-sombre"
+        title="Exporter vers Excel la liste de tous les
+donneurs de la collecte sélectionnée"
+      >
+        @if (exportToutDonneursEnCours()) {
+          <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+        }
+        Exporter les donneurs de la collecte (Excel)
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
         [disabled]="!peutExporter() || exportNouveauxEnCours() || !collecteSelectionnee()"
         (click)="exporterNouveauxDonneurs()"
         data-bs-toggle="tooltip"
