@@ -640,13 +640,25 @@ apportées au donneur"
               <i class="bi bi-envelope"></i>
             </label>
 
+            <button
+              type="button"
+              class="btn btn-sm ms-2 mb-1"
+              [class.btn-outline-success]="emailValide"
+              [class.btn-outline-danger]="!emailValide"
+              [disabled]="!modeEdition || !email.trim()"
+              [title]="emailValide ? 'Marquer ce mail comme invalide' : 'Marquer ce mail comme valide'"
+              (click)="basculerValiditeEmail()"
+            >
+              <i class="bi" [class.bi-check-circle]="emailValide" [class.bi-x-circle]="!emailValide"></i>
+            </button>
+
             <input
               type="email"
               class="form-control form-control-sm"
               [(ngModel)]="email"
               [disabled]="!modeEdition"
-              [class.bg-success-subtle]="modeEdition && !!email.trim()"
-              [class.bg-warning-subtle]="!!donneur && !email.trim()"
+              [class.bg-success-subtle]="modeEdition && !!email.trim() && emailValide"
+              [class.bg-warning-subtle]="!!donneur && (!email.trim() || !emailValide)"
             />
           </div>
         </div>

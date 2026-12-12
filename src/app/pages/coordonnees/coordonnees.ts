@@ -130,6 +130,7 @@ export class Coordonnees implements OnInit {
 
   telephonePortable = '';
   email = '';
+  emailValide = true;
 
   dernierDon: string | null = null;
   delaiDernierDon = '—';
@@ -478,7 +479,6 @@ export class Coordonnees implements OnInit {
       )
       .eq('IdContact', donneur.IdContact)
       .eq('EstPrincipal', true)
-      .eq('EstValide', true)
       .in('IdTypeMoyen', [2, 3]);
 
     if (error) {
@@ -491,7 +491,7 @@ export class Coordonnees implements OnInit {
 
     const moyens = (data ?? []) as MoyenContact[];
 
-    const portable = moyens.find((moyen) => moyen.IdTypeMoyen === 2);
+    const portable = moyens.find((moyen) => moyen.IdTypeMoyen === 2 && moyen.EstValide);
 
     const mail = moyens.find((moyen) => moyen.IdTypeMoyen === 3);
 
@@ -500,6 +500,11 @@ export class Coordonnees implements OnInit {
     this.telephonePortable = this.formaterTelephone(portable?.Valeur ?? '');
 
     this.email = mail?.Valeur ?? '';
+    this.emailValide = mail?.EstValide ?? true;
+  }
+
+  basculerValiditeEmail(): void {
+    this.emailValide = !this.emailValide;
   }
 
   private formaterTelephone(telephone: string): string {
@@ -917,6 +922,7 @@ export class Coordonnees implements OnInit {
     this.pays = null;
     this.telephonePortable = '';
     this.email = '';
+    this.emailValide = true;
     this.dernierDon = null;
     this.delaiDernierDon = '—';
     this.nombreDons365 = 0;
@@ -1204,7 +1210,12 @@ export class Coordonnees implements OnInit {
         this.telephonePortable,
         this.idMoyenTelephone,
       );
-      this.idMoyenEmail = await this.enregistrerMoyenContact(3, this.email, this.idMoyenEmail);
+      this.idMoyenEmail = await this.enregistrerMoyenContact(
+        3,
+        this.email,
+        this.idMoyenEmail,
+        this.emailValide,
+      );
 
       this.modeEdition = false;
 
@@ -1302,6 +1313,7 @@ export class Coordonnees implements OnInit {
     idTypeMoyen: number,
     valeur: string,
     idMoyen: number | null,
+    estValide = true,
   ): Promise<number | null> {
     if (!this.donneur) {
       return idMoyen;
@@ -1313,7 +1325,7 @@ export class Coordonnees implements OnInit {
         .from('t_MoyensContact')
         .update(
           valeurNettoyee
-            ? { Valeur: valeurNettoyee, EstPrincipal: true, EstValide: true }
+            ? { Valeur: valeurNettoyee, EstPrincipal: true, EstValide: estValide }
             : { EstPrincipal: false, EstValide: false },
         )
         .eq('IdMoyen', idMoyen);
@@ -1336,7 +1348,7 @@ export class Coordonnees implements OnInit {
         IdTypeMoyen: idTypeMoyen,
         Valeur: valeurNettoyee,
         EstPrincipal: true,
-        EstValide: true,
+        EstValide: estValide,
       })
       .select('IdMoyen')
       .single();
