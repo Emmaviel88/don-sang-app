@@ -646,10 +646,17 @@ apportées au donneur"
               [class.btn-outline-success]="emailValide"
               [class.btn-outline-danger]="!emailValide"
               [disabled]="!modeEdition || !email.trim()"
-              [title]="emailValide ? 'Marquer ce mail comme invalide' : 'Marquer ce mail comme valide'"
+              [title]="
+                emailValide ? 'Marquer ce mail comme invalide' : 'Marquer ce mail comme valide'
+              "
               (click)="basculerValiditeEmail()"
             >
-              <i class="bi" [class.bi-check-circle]="emailValide" [class.bi-x-circle]="!emailValide"></i>
+              <i
+                class="bi"
+                [class.bi-check-circle]="emailValide"
+                [class.bi-x-circle]="!emailValide"
+              ></i>
+              {{ emailValide ? 'Valide' : 'Invalide' }}
             </button>
 
             <input
@@ -715,7 +722,9 @@ apportées au donneur"
               <!--<label class="form-label mb-1"> Dernier don </label>-->
 
               <div class="form-control form-control-sm bg-body-secondary h-100">
-                {{ dernierDon ? 'Date du dernier don connu : ' + afficherDate(dernierDon) : 'Aucun' }}
+                {{
+                  dernierDon ? 'Date du dernier don connu : ' + afficherDate(dernierDon) : 'Aucun'
+                }}
               </div>
             </div>
 
