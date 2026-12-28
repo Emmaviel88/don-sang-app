@@ -13,7 +13,7 @@ jobs:
         run: |
           RESPONSE=$(curl -s -w "\n%{http_code}" \
           -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-          "${{ secrets.SUPABASE_URL }}/t_Contacts?limit=1")
+          "${{ secrets.SUPABASE_URL }}/keep_alive?limit=1")
           
           STATUS=$(echo "$RESPONSE" | tail -n1)
           BODY=$(echo "$RESPONSE" | sed '$d')
