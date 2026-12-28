@@ -2,9 +2,8 @@ name: Keep Supabase Alive
 
 on:
   schedule:
-    # Exécute le script tous les 4 jours à 10h00 UTC
     - cron: '0 10 */4 * *'
-  workflow_dispatch: # Permet de lancer un test manuel
+  workflow_dispatch:
 
 jobs:
   ping:
@@ -12,13 +11,16 @@ jobs:
     steps:
       - name: Ping Supabase API
         run: |
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+          RESPONSE=$(curl -s -w "\n%{http_code}" \
           -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-          -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
           "${{ secrets.SUPABASE_URL }}/t_Contacts?limit=1")
           
+          STATUS=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+          
           echo "Code de réponse HTTP : $STATUS"
+          echo "Détail de la réponse : $BODY"
+          
           if [ "$STATUS" -ne 200 ]; then
-            echo "Erreur lors du ping de Supabase"
             exit 1
           fi
